@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "Subject": {
+      "title": "Subject",
+      "description": "A college course or exam subject added by the student.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Subject or course name."
+        },
+        "examDate": {
+          "type": "string",
+          "description": "Exam date in ISO yyyy-MM-dd format."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["EASY", "MEDIUM", "HARD"],
+          "description": "Subject difficulty level."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional focus topics or exam coverage notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when subject was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when subject was last updated."
+        }
+      },
+      "required": ["userId", "name", "examDate", "difficulty", "createdAt", "updatedAt"]
+    },
+    "StudyPreferences": {
+      "title": "StudyPreferences",
+      "description": "Student's daily available study hours and session duration preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "dailyStudyHours": {
+          "type": "number",
+          "description": "Available study hours per day (0.5 to 16.0)."
+        },
+        "preferredSessionMinutes": {
+          "type": "integer",
+          "description": "Preferred single study block length in minutes (15 to 180)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when preferences were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when preferences were last updated."
+        }
+      },
+      "required": ["userId", "dailyStudyHours", "preferredSessionMinutes", "createdAt", "updatedAt"]
+    },
+    "StudyPlan": {
+      "title": "StudyPlan",
+      "description": "A generated and saved personalized study schedule.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the study plan."
+        },
+        "summary": {
+          "type": "string",
+          "description": "High-level study strategy summary."
+        },
+        "dailyStudyHours": {
+          "type": "number",
+          "description": "Daily hours budgeted in this plan."
+        },
+        "totalSessions": {
+          "type": "integer",
+          "description": "Total number of study sessions across all days."
+        },
+        "generatedBy": {
+          "type": "string",
+          "enum": ["GEMINI_AI", "DEMO_MODE"],
+          "description": "Origin of the generated study plan."
+        },
+        "days": {
+          "type": "array",
+          "description": "Ordered daily schedule items containing study sessions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when plan was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when plan was last updated."
+        }
+      },
+      "required": ["userId", "title", "summary", "dailyStudyHours", "totalSessions", "generatedBy", "days", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Per-user exam subjects with exam dates and difficulty levels."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StudyPreferences" },
+      "description": "Per-user study hours and session preferences (document ID 'preferences')."
+    },
+    "/users/{userId}/studyPlans/{planId}": {
+      "schema": { "$ref": "#/entities/StudyPlan" },
+      "description": "Per-user saved AI-generated or Demo Mode study plans."
+    }
+  }
+}

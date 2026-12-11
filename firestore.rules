@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSubject(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.examDate is string &&
+             data.examDate.size() == 10 &&
+             data.examDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             (data.dailyStudyHours is int || data.dailyStudyHours is float) &&
+             data.dailyStudyHours >= 0.5 &&
+             data.dailyStudyHours <= 16.0 &&
+             data.preferredSessionMinutes is int &&
+             data.preferredSessionMinutes >= 15 &&
+             data.preferredSessionMinutes <= 180 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidStudyPlan(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.summary is string &&
+             data.summary.size() >= 1 &&
+             data.summary.size() <= 600 &&
+             (data.dailyStudyHours is int || data.dailyStudyHours is float) &&
+             data.dailyStudyHours >= 0.5 &&
+             data.dailyStudyHours <= 16.0 &&
+             data.totalSessions is int &&
+             data.totalSessions >= 1 &&
+             data.totalSessions <= 150 &&
+             data.generatedBy in ['GEMINI_AI', 'DEMO_MODE'] &&
+             data.days is list &&
+             data.days.size() >= 1 &&
+             data.days.size() <= 30 &&
+             data.days[0] is map &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/subjects/{subjectId} {
+      allow get: if isOwner(userId) && isValidId(subjectId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'examDate', 'difficulty', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'examDate', 'difficulty', 'notes', 'createdAt', 'updatedAt']) &&
+                       isValidSubject(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSubject(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'examDate', 'difficulty', 'notes', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(subjectId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && settingId == 'preferences';
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       settingId == 'preferences' &&
+                       incoming().keys().hasAll(['userId', 'dailyStudyHours', 'preferredSessionMinutes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'dailyStudyHours', 'preferredSessionMinutes', 'createdAt', 'updatedAt']) &&
+                       isValidPreferences(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       settingId == 'preferences' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPreferences(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['dailyStudyHours', 'preferredSessionMinutes', 'updatedAt']);
+      allow delete: if isOwner(userId) && settingId == 'preferences';
+    }
+
+    match /users/{userId}/studyPlans/{planId} {
+      allow get: if isOwner(userId) && isValidId(planId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(planId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'summary', 'dailyStudyHours', 'totalSessions', 'generatedBy', 'days', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'summary', 'dailyStudyHours', 'totalSessions', 'generatedBy', 'days', 'createdAt', 'updatedAt']) &&
+                       isValidStudyPlan(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(planId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidStudyPlan(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['days', 'title', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(planId);
+    }
+  }
+}
